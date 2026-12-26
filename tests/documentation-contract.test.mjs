@@ -96,6 +96,7 @@ test('all documentation pages have an English counterpart', () => {
     'en/releases/v0.5.15.mdx',
     'en/releases/v0.5.16.mdx',
     'en/releases/v0.5.17.mdx',
+    'en/releases/v0.5.18.mdx',
   ];
 
   for (const page of expectedEnglishPages) {
@@ -347,6 +348,62 @@ test('v0.5.17 release notes document MTU negotiation, port drift, and verificati
   assert.match(english, /no path confirmation/i);
   assert.match(english, /claims neither performance gains/i);
   assert.match(english, /real-device port blocking.*not verified/i);
+});
+
+test('v0.5.18 release notes document dynamic IPv6 prefix recovery, IPv4-only drift, and verification boundaries', () => {
+  const chinesePath = path.join(root, 'src/content/docs/releases/v0.5.18.mdx');
+  const englishPath = path.join(root, 'src/content/docs/en/releases/v0.5.18.mdx');
+  assert.equal(existsSync(chinesePath), true, 'Chinese v0.5.18 release notes must exist');
+  assert.equal(existsSync(englishPath), true, 'English v0.5.18 release notes must exist');
+
+  const chinese = readFileSync(chinesePath, 'utf8');
+  const english = readFileSync(englishPath, 'utf8');
+  const digests = [
+    'e471a39893967494b4021f2da59b1ef2cdaa0612c580d6acf052c836e4c31fd7',
+    '7cb9da9af01a1ce6b76be87a332c9d1d4d0025370a8c4de1d1536726c45673e8',
+    '9f04b3c77ebb4236201c7d3ab48bd730f5f7892abc055ef347eb0ac2f7849d79',
+    '87144c8ffd9ecab8f43aa06b392aa81dc870e238ce90c3850a69d6e573925882',
+    'cf478e0762a722aed9f2f2962494957c2f1b548b5edb8c3816c4868d32f9c63d',
+    'd365b5d94bac2b35109662e452af21276e245cad2c483306236b9229fc986241',
+  ];
+  for (const content of [chinese, english]) {
+    assert.match(content, /^version: v0\.5\.18$/m);
+    assert.match(content, /^status: release$/m);
+    assert.match(content, /^published: true$/m);
+    assert.match(content, /prefix_changed/);
+    assert.match(content, /GraceEndpoints/);
+    assert.match(content, /NetworkEpoch/);
+    assert.match(content, /120 秒|120[- ]second/);
+    assert.match(content, /60 秒|60[- ]second/);
+    assert.match(content, /listen_port_drift_quota/);
+    assert.match(content, /listen_port_next_drift_at/);
+    assert.match(content, /DirectIPv4Failures/);
+    assert.match(content, /DirectIPv4FirstFailure/);
+    assert.match(content, /DirectIPv4ResultSeq/);
+    assert.match(content, /local ipv6:/);
+    assert.match(content, /IPV6_FREEBIND/);
+    assert.match(content, /checksums\.txt/);
+    for (const digest of digests) {
+      assert.match(content, new RegExp(digest));
+    }
+    assert.match(content, /frp-tun-page\/releases\/download\/v0\.5\.18\//);
+    assert.match(content, /128MB RAM \/ 32MB Flash/);
+    assert.match(content, /64MB\/16MB/);
+  }
+  assert.match(chinese, /^slug: releases\/v0\.5\.18$/m);
+  assert.match(chinese, /2026 年 12 月 26 日/);
+  assert.match(chinese, /只统计 IPv4 直连失败/);
+  assert.match(chinese, /不新增配置项/);
+  assert.match(chinese, /不宣称性能收益/);
+  assert.match(chinese, /真机.*未验证/);
+  assert.match(chinese, /重复 100 次/);
+  assert.match(english, /^slug: en\/releases\/v0\.5\.18$/m);
+  assert.match(english, /December 26, 2026/);
+  assert.match(english, /IPv4 direct failures only|counts only IPv4 direct failures/i);
+  assert.match(english, /no new configuration/i);
+  assert.match(english, /claims neither performance gains/i);
+  assert.match(english, /real-device.*not verified/i);
+  assert.match(english, /100 times/i);
 });
 
 test('current release links point to v0.5.17 in both locales', () => {

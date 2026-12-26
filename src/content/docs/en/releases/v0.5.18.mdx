@@ -1,0 +1,81 @@
+---
+title: frp-tun v0.5.18
+description: 'Adds P2P recovery after dynamic IPv6 prefix changes: the primary address switches by stable, newer-lifetime, and newly appeared prefixes while both old and new candidates are published during a 120-second grace period; port drift counts only IPv4 direct failures.'
+slug: en/releases/v0.5.18
+version: v0.5.18
+status: release
+published: true
+---
+
+> **Official release**
+>
+> **Release date**: December 26, 2026
+>
+> **Assets**: UPX-compressed binaries for five architectures and checksum manifest
+>
+> **License**: See the [End User License Agreement (EULA)](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md).
+
+## Summary
+
+- **P2P recovery after dynamic IPv6 prefix changes**: IPv6 prefix, preferred/valid lifetimes, temporary flag, and enumeration order are read from the kernel address snapshot. The primary address filters out tentative, deprecated, and unroutable addresses, then prefers stable addresses, newer lifetimes, and prefixes newly appeared in the current snapshot. Within the same prefix, a stable address may replace a temporary primary address; when the `ValidLft` difference is within the 60-second tolerance and the prefix is not new, the current address is kept to avoid flapping.
+- **Both old and new IPv6 candidates are published during the transition**: When the primary address switches to a new prefix while the old address is still usable, the old listener enters a 120-second grace period (aligned with the peer candidate TTL). During the grace period it keeps accepting sessions dialed by the peer using the old candidate and publishes both old and new candidates; the old candidate is withdrawn when the old address becomes deprecated, disappears, or the grace period ends, while established sessions are kept according to the existing retirement rules. The grace timer is cancelled when the old address becomes unusable early or the listener swings back to become primary.
+- **Recovery state reset and wakeup**: A real local network or peer candidate topology change resets the direct-failure window, candidate failure counters, and degraded backoff; degraded waits on listener recovery events and retries immediately on a real change (minimum interval 1 second), while same-set TTL refreshes do not interrupt backoff. The recovery digest includes the local `NetworkEpoch` and peer `BootID`; peer candidate topology changes reset punch inference.
+- **Port drift counts only IPv4 direct failures**: Supervisor adds an IPv4-only direct-failure window; IPv6 hole-punching failures and relay results no longer feed the port-drift signal or consume the 24-hour drift quota. The existing `p2p.listen_port_range` trigger, 30-minute minimum interval, at most five drifts per 24 hours, journal-persisted count, disabled state while a portmapper is active, and 120-second old-port retention are unchanged.
+- **Configuration and compatibility**: No new configuration items. The `enabled` switch in the `site` `ipv6` section keeps its meaning: it controls only the tun-quic overlay and LAN prefix sync, not P2P direct IPv6 candidate discovery (P2P underlay IPv6 candidates depend on whether the system has a usable GUA). Online authentication, candidate updates, and hole-punching frame formats are unchanged; candidate updates remain the existing `Update` full snapshot and are compatible with older peers. There is always only one primary IPv6 listener; during the transition old and new addresses are bound on the same port.
+- **Observability**: `frp-tun status` adds `listen_port_drift_quota` (the 24-hour cap), `listen_port_next_drift_at` (earliest time the next drift is allowed), and `DirectIPv4Failures`, `DirectIPv4FirstFailure`, `DirectIPv4ResultSeq` under `Supervisor` in `Peers`; `IPv6` under `Recovery` in `Peers` exposes `Endpoint`, `Prefix`, `GraceEndpoints`, `LastReason` (`prefix_changed` for a prefix change), `LastChanged`, and `NetworkEpoch`; `frp-tun doctor` in online mode additionally prints a `local ipv6:` summary line. Same-set TTL refreshes and grace expiry do not increment `NetworkEpoch`.
+- **Interoperability**: This release adds no configuration items and keeps the candidate update format compatible with older peers. Previously validated capabilities and conclusions from [v0.5.17](/en/releases/v0.5.17/) and earlier remain in effect.
+
+## Downloads
+
+The links below point to the official v0.5.18 GitHub Release on this site. SHA256 digests for all five architecture binaries are provided in the release `checksums.txt`; verify locally before deployment.
+
+| Architecture | File | Download |
+|---|---|---|
+| Linux amd64 | `frp-tun_v0.5.18_amd64` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_amd64) |
+| Linux arm | `frp-tun_v0.5.18_arm` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_arm) |
+| Linux arm64 | `frp-tun_v0.5.18_arm64` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_arm64) |
+| Linux mips | `frp-tun_v0.5.18_mips-softfloat` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_mips-softfloat) |
+| Linux mipsle | `frp-tun_v0.5.18_mipsle-softfloat` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_mipsle-softfloat) |
+| Checksum manifest | `checksums.txt` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/checksums.txt) |
+
+## Verification
+
+Download the required assets into one directory and run `sha256sum -c checksums.txt`. If downloading only one architecture, compare its digest with the corresponding value below.
+
+```text
+7cb9da9af01a1ce6b76be87a332c9d1d4d0025370a8c4de1d1536726c45673e8  frp-tun_v0.5.18_amd64
+9f04b3c77ebb4236201c7d3ab48bd730f5f7892abc055ef347eb0ac2f7849d79  frp-tun_v0.5.18_arm
+87144c8ffd9ecab8f43aa06b392aa81dc870e238ce90c3850a69d6e573925882  frp-tun_v0.5.18_arm64
+cf478e0762a722aed9f2f2962494957c2f1b548b5edb8c3816c4868d32f9c63d  frp-tun_v0.5.18_mips-softfloat
+d365b5d94bac2b35109662e452af21276e245cad2c483306236b9229fc986241  frp-tun_v0.5.18_mipsle-softfloat
+```
+
+## Validated scope
+
+- SHA256 digests for all five architecture binaries were downloaded and verified with `sha256sum -c checksums.txt`, matching the upstream Release asset digests. The manifest digest is `e471a39893967494b4021f2da59b1ef2cdaa0612c580d6acf052c836e4c31fd7`.
+- Upstream CI's Unit and loopback integration (race) and cross-builds for amd64, arm64, arm, mips, and mipsle passed (the first run hit a CI flake in an existing auto data-plane test and passed on rerun); the local environment could not run `-race` because of TSan `unsupported VMA range`.
+- Local `go test ./... -count=1`, `go vet ./...`, 87 Python workflow tests, the protocol dependency gate, and five-architecture cross-builds with artifact verification passed.
+- The new integration test uses `IPV6_FREEBIND` to synthesize an old-prefix listener and establishes a QUIC direct session on real `::1`, verifying that peer candidates include both old and new addresses and that an existing session keeps sending and receiving after a second prefix switch; the integration test passed 100 times in repeated runs. Supervisor regression tests cover a recovery change arriving during a connection attempt waking degraded backoff, the recovery digest including the local epoch and peer boot, resetting failure state for affected standby families, and `PathP2P` counting toward both direct-failure windows.
+- The synthetic old address in the local integration test does not represent real GUA reachability.
+- Resource targets are unchanged: 128MB RAM / 32MB Flash remains the support target. Devices with 64MB/16MB memory remain a stress-evaluation tier, not a supported claim.
+
+## Known limitations
+
+- Real-device P2P recovery on qz 9.90 / bj 6.1 after PPPoE redial or PD changes is not verified; the synthetic old address in the local integration test does not represent real GUA reachability.
+- Nonzero `SO_MARK` policy routing, physical OpenWrt hardware, and performance gains are not verified; this release claims neither performance gains nor lower resource usage.
+- Only one primary IPv6 listener is kept; during the transition old and new addresses are bound on the same port with a 120-second grace period. Established sessions are not migrated and are kept until the session ends under the existing retirement rules.
+- Port drift remains enabled only when `p2p.listen_port_range` is configured and counts only IPv4 direct failures; IPv6 hole-punching failures and relay results are not counted.
+- Cross-compiled assets are not a compatibility guarantee for specific hardware, sustained heavy load, nonzero `SO_MARK`, or complex NAT scenarios.
+- The software has no automatic updates or availability SLA; see the [EULA](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md).
+
+## Upgrade
+
+During a maintenance window, back up the existing configuration and binary and prepare an independent rollback path. Download the binary for the target architecture and verify its digest, then stop the service, replace the binary, and restart. Run `frp-tun doctor` to check status; in online mode the `local ipv6:` line shows the current primary endpoint, prefix, and number of old listeners in the grace period. When an enabled journal exists, restart restores its committed configuration; use `frp-tun apply` to change configuration. This release adds no configuration items and keeps the candidate update format compatible, so no configuration changes are needed before or after upgrading. See [Upgrade & rollback](/en/operations/upgrade-rollback/) and the [Configuration reference](/en/configuration/full-reference/).
+
+## Rollback
+
+Stop the service, restore the backed-up binary, restart, and check status. Reverting the binary is not the same as reverting configuration; this release adds no configuration items, so no configuration adjustment is needed when reverting the binary. Consult the target version's release notes and journal behavior first.
+
+## Withdrawal
+
+For serious security or stability issues, maintainers will mark the public Release as withdrawn and publish a notice according to [SECURITY.md](https://github.com/elkpi/frp-tun-page/blob/main/SECURITY.md).
