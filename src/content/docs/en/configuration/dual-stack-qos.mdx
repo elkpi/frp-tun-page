@@ -76,3 +76,6 @@ switchback_holddown = "30s"
   - If IPv4 connectivity experiences severe carrier degradation or NAT filtering, enabling `family_standby = true` promotes the pre-established IPv6 direct channel instantly without tear-down.
 - **STCP Relay Ultimate Safeguard**:
   - Regardless of dual-stack direct reachability, setting `allow_relay = true` guarantees that if bidirectional P2P connectivity fails completely, encrypted payload traffic gracefully diverts through the `server_addr` relay without dropping user sessions.
+- **P2P IPv6 candidate discovery and dynamic prefix recovery (v0.5.18)**:
+  - P2P direct IPv6 candidates depend on whether the system has a usable GUA. The `enabled` switch in the `[site.ipv6]` section controls only the tun-quic overlay and LAN prefix sync, not P2P direct IPv6 candidate discovery.
+  - After a dynamic IPv6 prefix change, the primary address prefers stable addresses, newer lifetimes, and prefixes newly appeared in the current snapshot. During the transition both old and new candidates are published and the old listener is kept for 120 seconds; the old candidate is withdrawn when the old address becomes deprecated, disappears, or the grace period ends, and established sessions are kept under the existing retirement rules. For a prefix change, `LastReason` in the IPv6 recovery snapshot is `prefix_changed`.

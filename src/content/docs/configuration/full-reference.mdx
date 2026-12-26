@@ -4,7 +4,7 @@ description: frp-tun 完整配置参数字典、默认值与生产脱敏模板�
 version: preview
 ---
 
-> **适用版本：技术预览（字段字典对齐 v0.5.17）。** 生产环境安全建议：配置文件权限请设为 `0600` (`chmod 600 config.toml`)，避免敏感凭据被本机非特权用户读取。
+> **适用版本：技术预览（字段字典对齐 v0.5.18）。** 生产环境安全建议：配置文件权限请设为 `0600` (`chmod 600 config.toml`)，避免敏感凭据被本机非特权用户读取。
 
 `frp-tun` 采用标准 TOML 格式进行配置。以下为全量字段字典说明与生产级脱敏模板：
 
@@ -26,7 +26,7 @@ mtu = 1420                            # WireGuard 接口 MTU (默认 1420，范�
 
 # 可选：IPv6 隧道与动态前缀同步配置 (Dual-Stack & Dynamic IPv6 Prefix)
 [site.ipv6]
-enabled = false
+enabled = false                       # 仅控制 tun-quic overlay 与 LAN 前缀同步；不控制 P2P 直连的 IPv6 候选发现
 tunnel_address = "2001:db8:1::1/128"
 lan_interfaces = ["br-lan"]
 dynamic_source = false
@@ -107,9 +107,10 @@ mode = "nftables"                     # 防火墙管理模式: "nftables" (默�
 [p2p]
 prefer_family = "ipv4"                # 直连优先级: "ipv4" (默认) 或 "ipv6"
 listen_port = 51821                   # 固定公网 UDP 监听端口 (默认 51821)
-# listen_port_range = "53000-53999"    # 可选直连端口漂移范围 (缺省为空，端口固定；仅直连持续失败后漂移，稳定连接不漂移)
+# listen_port_range = "53000-53999"    # 可选直连端口漂移范围 (缺省为空，端口固定；仅 IPv4 直连持续失败后漂移，稳定连接不漂移)
                                       # 间隔至少 30 分钟、24 小时最多 5 次，计数写 journal；portmapper 活跃时禁用，旧端口保留 120 秒
-                                      # 不能与 listen_port、对端监听端口或 IPv6 sync_port 重叠；manage_firewall=true 时一次放行整个范围
+                                      # IPv6 打洞失败与 relay 结果不计入漂移信号；不能与 listen_port、对端监听端口或 IPv6 sync_port 重叠
+                                      # manage_firewall=true 时一次放行整个范围
 manage_firewall = false               # 是否授权自动管理公网入站规则
 data_transport = "auto"               # 直连数据面: "auto" (默认，QUIC Datagram，自动与旧版 Stream 对端协商互通) 或 "stream" (强制 Stream，兼容 v0.4.2)
 nathole_coordinator = "frp"           # NAT 打洞首选协调机制: "frp" (默认，经 frps 信令协调) 或 "native" (本地 QUIC 直连引擎)；另一机制自动作为兜底阶段
@@ -174,7 +175,8 @@ disable_print_color = false          # 关闭控制台着色 (默认 false；仅
   - 会话或路径切换会清掉尚未满 10 分钟的观察，并清掉 `suggest` 的同值去重。新路径必须重新观察满 10 分钟。
   - v0.5.17 起，两端都支持双端 MTU 协商时，协商结果优先于以上单边调整；`off` 只关闭单边观察，不关闭协商。
 - **双端 MTU 协商（v0.5.17）**：直连建立后，两端在已认证控制流上交换通告值。生效 MTU 取两端通告与当前路径折算上限的较小者，只降不升，下限 1280，热更新接口、不重建、不断流；5 分钟冷却内的新结果先记录，到期应用最新值。同一配置内 `site` 与 `peer` 段的 `mtu` 必须相等，两台机器可以不同（例如 1420 与 1360），协商后两端接口都用较小值；网络完全不通时没有路径确认，不会自动降 MTU。`status` 可查看 `effective_mtu`、`mtu_source`（`negotiated` 或 `config`）、`mtu_advertise` 和 `suggested_mtu`。
-- **直连端口漂移范围（v0.5.17）**：`p2p.listen_port_range` 缺省为空、端口固定。配置后仅在直连连续失败至少 3 次、持续至少 60 秒并再失败一次后漂移；稳定连接不漂移。两次至少间隔 30 分钟、24 小时最多 5 次，计数进 journal 且跨重启保留；portmapper 活跃时禁用，旧端口保留 120 秒。范围不能与 `listen_port`、对端监听端口或 IPv6 `sync_port` 重叠；`manage_firewall = true` 时一次放行整个范围。`status` 的 `listen_port_drifts_24h` 只是 24 小时内已成功漂移的次数，不是开关。
+- **直连端口漂移范围（v0.5.17）**：`p2p.listen_port_range` 缺省为空、端口固定。配置后仅在 IPv4 直连连续失败至少 3 次、持续至少 60 秒并再失败一次后漂移；稳定连接不漂移。两次至少间隔 30 分钟、24 小时最多 5 次，计数进 journal 且跨重启保留；portmapper 活跃时禁用，旧端口保留 120 秒。范围不能与 `listen_port`、对端监听端口或 IPv6 `sync_port` 重叠；`manage_firewall = true` 时一次放行整个范围。v0.5.18 起只统计 IPv4 直连失败：IPv6 打洞失败与 relay 结果不计入漂移信号，也不消耗 24 小时配额；本地网络或对端候选出现真实变化时失败窗口清零。`status` 的 `listen_port_drifts_24h` 只是 24 小时内已成功漂移的次数，不是开关；`listen_port_drift_quota` 为 24 小时上限，`listen_port_next_drift_at` 为下一次允许漂移的最早时间；`Peers` 中 `Supervisor` 的 `DirectIPv4Failures`、`DirectIPv4FirstFailure`、`DirectIPv4ResultSeq` 是 IPv4 专有直连失败窗口。
+- **动态 IPv6 前缀变更恢复（v0.5.18）**：IPv6 主地址从内核地址快照读取前缀、首选/有效生命周期、temporary 与枚举顺序，过滤 tentative、deprecated 与不可路由地址；按稳定地址优先、生命周期较新优先、本次快照新出现的前缀优先选择，同前缀内稳定地址可替换临时主地址，`ValidLft` 差值在 60 秒容差内且不是新前缀时保持当前地址，避免抖动。主地址切换到新前缀且旧地址仍可用时，旧监听保留 120 秒宽限期（与对端候选 TTL 对齐），期间继续接受对端按旧候选拨入的会话并同时发布新旧候选；旧地址变为 deprecated、消失或宽限期结束后撤回旧候选，已建立会话按既有退休规则保留。真实本地网络或对端候选拓扑变化会重置直连失败窗口、候选失败计数与降级退避；同集合 TTL 刷新不打断退避，对端候选拓扑变化会重置打洞推断。`[site.ipv6]` 段的 `enabled` 语义不变，仍只控制 tun-quic overlay 与 LAN 前缀同步，不控制 P2P 直连的 IPv6 候选发现（P2P underlay 的 IPv6 候选由系统是否存在可用 GUA 决定）。`Peers` 中 `Recovery` 的 `IPv6` 暴露 `Endpoint`、`Prefix`、`GraceEndpoints`、`LastReason`（前缀变化为 `prefix_changed`）、`LastChanged`、`NetworkEpoch`；`frp-tun doctor` 在线模式额外输出 `local ipv6:` 摘要行。不新增配置项，候选更新格式保持兼容。
 - **控制台着色**：`log.disable_print_color` 默认 `false`。设为 `true` 时，控制台日志不再着色。只在日志去向为 `console` 时有意义；写入文件的日志本来就不着色。
 
 ## 内置 STUN 目标与外连披露

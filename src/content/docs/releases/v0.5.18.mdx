@@ -1,0 +1,81 @@
+---
+title: frp-tun v0.5.18
+description: '新增动态 IPv6 前缀变更后的 P2P 恢复：主地址按稳定地址、生命周期与新前缀优先切换，过渡期同时发布新旧候选；端口漂移只统计 IPv4 直连失败。'
+slug: releases/v0.5.18
+version: v0.5.18
+status: release
+published: true
+---
+
+> **正式发布版本**
+>
+> **发布日期**：2026 年 12 月 26 日
+>
+> **发布文件**：五种架构的 UPX 二进制与校验和文件
+>
+> **使用许可**：遵循[最终用户许可协议 (EULA)](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md)
+
+## 摘要
+
+- **动态 IPv6 前缀变更后的 P2P 恢复**：从内核地址快照读取 IPv6 前缀、首选/有效生命周期、temporary 与枚举顺序等属性；主地址过滤 tentative、deprecated 与不可路由地址，按稳定地址优先、生命周期较新优先、本次快照新出现的前缀优先选择。同前缀内稳定地址可替换临时主地址；`ValidLft` 差值在 60 秒容差内且不是新前缀时保持当前地址，避免抖动。
+- **过渡期同时发布新旧 IPv6 候选**：主地址切换到新前缀且旧地址仍可用时，旧监听进入 120 秒宽限期（与对端候选 TTL 对齐），期间继续接受对端按旧候选拨入的会话并同时发布新旧候选；旧地址变为 deprecated、消失或宽限期结束后撤回旧候选，已建立会话仍按既有退休规则保留。宽限计时器在旧地址提前失效或监听回摆晋升时取消。
+- **恢复状态重置与唤醒**：真实本地网络或对端候选拓扑变化会重置直连失败窗口、候选失败计数与降级退避；degraded 等待监听恢复事件，真实变化立即重试（最小间隔 1 秒），同集合 TTL 刷新不打断退避。恢复摘要包含本地 `NetworkEpoch` 与对端 `BootID`；对端候选拓扑变化时重置打洞推断。
+- **端口漂移只统计 IPv4 直连失败**：Supervisor 新增 IPv4 专有直连失败窗口；IPv6 打洞失败与 relay 结果不再计入端口漂移信号，也不消耗 24 小时漂移配额。`p2p.listen_port_range` 的触发条件、30 分钟最小间隔、24 小时最多 5 次、journal 计数、portmapper 活跃时禁用与旧端口保留 120 秒等约束不变。
+- **配置与兼容性**：不新增配置项；`site` 段 `ipv6` 配置块中的 `enabled` 语义不变，仍只控制 tun-quic overlay 与 LAN 前缀同步，不控制 P2P 直连的 IPv6 候选发现（P2P underlay 的 IPv6 候选由系统是否存在可用 GUA 决定）。不改线上认证、候选更新与打洞帧格式；候选更新仍为既有 `Update` 全量快照，新旧版本对端兼容；始终只保留一个 IPv6 主监听，过渡期同时绑定新旧地址且同端口。
+- **可观测性**：`frp-tun status` 增加 `listen_port_drift_quota`（24 小时上限）、`listen_port_next_drift_at`（下一次允许漂移的最早时间），以及 `Peers` 中 `Supervisor` 的 `DirectIPv4Failures`、`DirectIPv4FirstFailure`、`DirectIPv4ResultSeq`；`Peers` 中 `Recovery` 的 `IPv6` 暴露 `Endpoint`、`Prefix`、`GraceEndpoints`、`LastReason`（前缀变化为 `prefix_changed`）、`LastChanged`、`NetworkEpoch`；`frp-tun doctor` 在线模式额外输出 `local ipv6:` 摘要行。同集合 TTL 刷新与宽限到期不会递增 `NetworkEpoch`。
+- **互通提示**：本版不新增配置项，候选更新格式与旧版本对端兼容。[v0.5.17](/releases/v0.5.17/) 及更早版本已验证的能力和结论继续有效。
+
+## 下载与二进制资产
+
+以下链接指向官网 v0.5.18 GitHub Release。五种架构二进制均已按同一 Release 的 `checksums.txt` 提供 SHA256 摘要，部署前请在本地完成校验。
+
+| 架构 | 文件 | 下载 |
+|---|---|---|
+| Linux amd64 | `frp-tun_v0.5.18_amd64` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_amd64) |
+| Linux arm | `frp-tun_v0.5.18_arm` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_arm) |
+| Linux arm64 | `frp-tun_v0.5.18_arm64` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_arm64) |
+| Linux mips | `frp-tun_v0.5.18_mips-softfloat` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_mips-softfloat) |
+| Linux mipsle | `frp-tun_v0.5.18_mipsle-softfloat` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/frp-tun_v0.5.18_mipsle-softfloat) |
+| 校验清单 | `checksums.txt` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.18/checksums.txt) |
+
+## 验证
+
+将所需资产下载到同一目录后运行 `sha256sum -c checksums.txt`。如只下载单个架构，请将该文件的摘要与下表对应值比较。
+
+```text
+7cb9da9af01a1ce6b76be87a332c9d1d4d0025370a8c4de1d1536726c45673e8  frp-tun_v0.5.18_amd64
+9f04b3c77ebb4236201c7d3ab48bd730f5f7892abc055ef347eb0ac2f7849d79  frp-tun_v0.5.18_arm
+87144c8ffd9ecab8f43aa06b392aa81dc870e238ce90c3850a69d6e573925882  frp-tun_v0.5.18_arm64
+cf478e0762a722aed9f2f2962494957c2f1b548b5edb8c3816c4868d32f9c63d  frp-tun_v0.5.18_mips-softfloat
+d365b5d94bac2b35109662e452af21276e245cad2c483306236b9229fc986241  frp-tun_v0.5.18_mipsle-softfloat
+```
+
+## 已验证范围
+
+- 五种架构发行二进制已下载并逐项通过 `sha256sum -c checksums.txt`，且与上游 Release 资产摘要一致；`checksums.txt` 自身摘要为 `e471a39893967494b4021f2da59b1ef2cdaa0612c580d6acf052c836e4c31fd7`。
+- 上游 CI 的 Unit and loopback integration（race）与 amd64、arm64、arm、mips、mipsle 五架构交叉构建通过（首轮出现既有自动数据面测试的 CI flake，重跑通过）；本地环境因 TSan `unsupported VMA range` 无法执行 `-race`。
+- 本地 `go test ./... -count=1`、`go vet ./...`、87 项 Python 工作流测试、协议依赖门禁、五架构交叉构建与产物校验通过。
+- 新增集成测试使用 `IPV6_FREEBIND` 合成旧前缀监听，在真实 `::1` 上建立 QUIC 直连会话，验证对端候选包含新旧地址、二次前缀切换后既有会话继续收发；该集成测试重复 100 次通过。Supervisor 回归覆盖建联尝试期间到达的恢复变化可唤醒 degraded 退避、恢复摘要包含本地 epoch 与对端 boot、受影响 standby 族失败状态清零，以及 `PathP2P` 同时计入两个直连失败窗口。
+- 本地集成测试的合成旧地址不代表真实 GUA 可达性。
+- 资源目标未改变：128MB RAM / 32MB Flash 仍是支持目标；64MB/16MB 仍为压力评估档，非支持声明。
+
+## 已知限制
+
+- 真机 qz 9.90 / bj 6.1 在 PPPoE 重拨或 PD 变更后的 P2P 恢复尚未验证；本地集成测试的合成旧地址不代表真实 GUA 可达性。
+- 非零 `SO_MARK` 策略路由、物理 OpenWrt 硬件与性能收益均未验证；本版不宣称性能收益或更低的资源占用。
+- 始终只保留一个 IPv6 主监听；过渡期同时绑定新旧地址且同端口，宽限期为 120 秒。已建立会话不迁移，按既有退休规则保留到会话结束。
+- 端口漂移仍仅在配置 `p2p.listen_port_range` 时启用，且只统计 IPv4 直连失败；IPv6 打洞失败与 relay 结果不计入。
+- 交叉编译资产不构成特定硬件、持续高负载、非零 `SO_MARK` 或复杂 NAT 场景的兼容性保证。
+- 软件不提供自动更新或可用性 SLA；请参阅 [EULA](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md)。
+
+## 升级
+
+在维护窗口备份现有配置和旧版二进制，确认独立回退路径。下载匹配架构的二进制并核对摘要后，停止服务、替换二进制并重启，再运行 `frp-tun doctor` 检查状态；在线模式的 `local ipv6:` 行可确认当前主端点、前缀与宽限期旧监听数量。已有启用 journal 时，重启恢复已提交配置；需要更改配置时使用 `frp-tun apply`。本版不新增配置项，候选更新格式保持兼容，升级前后无需修改配置。详见[升级与回退](/operations/upgrade-rollback/)及[配置参考](/configuration/full-reference/)。
+
+## 回退
+
+停止服务，恢复备份的旧版二进制，再启动并检查状态。配置回退和二进制回退并非同一操作；本版不新增配置项，回退二进制前后无需调整配置。操作前请核对目标旧版的发行说明及其 journal 行为。
+
+## 撤回
+
+如发现重大安全或稳定性问题，维护者将在公开 Release 页面标记撤回，并按 [SECURITY.md](https://github.com/elkpi/frp-tun-page/blob/main/SECURITY.md) 发布通告。

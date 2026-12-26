@@ -76,3 +76,6 @@ switchback_holddown = "30s"
   - 若 IPv4 打洞受阻或运营商丢包剧烈，在开启 `family_standby = true` 的情况下，系统会立刻提升已建立好的 IPv6 直连通道；
 - **STCP 中继终极兜底**：
   - 无论双栈直连情况如何，只要 `allow_relay = true`，在双向 P2P 均不可达时，流量会自动平滑通过 `server_addr` 所在的中继服务器传输，确保业务链路始终连通。
+- **P2P IPv6 候选发现与动态前缀恢复（v0.5.18）**：
+  - P2P 直连的 IPv6 候选由系统是否存在可用 GUA 决定；`[site.ipv6]` 段的 `enabled` 只控制 tun-quic overlay 与 LAN 前缀同步，不控制 P2P 直连的 IPv6 候选发现；
+  - 动态 IPv6 前缀变更后，主地址按稳定地址优先、生命周期较新优先、本次快照新出现的前缀优先选择；过渡期同时发布新旧候选并保留旧监听 120 秒，旧地址变为 deprecated、消失或宽限期结束后撤回旧候选，已建立会话按既有退休规则保留。前缀变化时，`Peers` 中 `Recovery` 的 `IPv6` 快照里 `LastReason` 为 `prefix_changed`。

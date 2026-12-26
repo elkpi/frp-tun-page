@@ -141,6 +141,14 @@ frp-tun status [--socket /var/run/frp-tun.sock]
 - `listen_port_drifts_24h`：24 小时内已成功漂移的次数，只是计数而不是开关；未配置 `p2p.listen_port_range` 时为 0。
 - `Peers` 数组中的 `ListenPort` 与 `Supervisor` 的 `LocalEndpoint`：都是活动会话的实际端口（漂移后为新值）；无活动会话时 `ListenPort` 回退到配置端口。
 
+**v0.5.18 IPv6 前缀恢复与漂移配额字段**：
+
+- `listen_port_drift_quota`：24 小时滚动窗口内允许的直连端口漂移上限；未配置 `p2p.listen_port_range` 时为 0。
+- `listen_port_next_drift_at`：下一次允许漂移的最早时间；当前即可漂移或未启用时省略。
+- `Peers` 中 `Supervisor` 的 `DirectIPv4Failures`、`DirectIPv4FirstFailure`、`DirectIPv4ResultSeq`：仅 IPv4 直连拨号的连续失败计数、首次失败时间与结果序号；端口漂移只统计 IPv4 直连失败，IPv6 打洞失败与 relay 结果不计入。
+- `Peers` 中 `Recovery` 的 `IPv6` 快照：`Endpoint`（当前主地址端点）、`Prefix`（当前前缀）、`GraceEndpoints`（处于 120 秒宽限期的旧监听端点）、`LastReason`（前缀变化为 `prefix_changed`，同前缀地址变化为 `address_changed`）、`LastChanged`、`NetworkEpoch`。同集合 TTL 刷新与宽限到期不会递增 `NetworkEpoch`。
+- `Recovery` 摘要包含本地 `NetworkEpoch` 与对端 `BootID`；对端候选拓扑变化时重置打洞推断。
+
 ---
 
 ### 2.7 doctor（双模运行环境与在线链路全景巡检）
@@ -149,7 +157,8 @@ frp-tun status [--socket /var/run/frp-tun.sock]
 
 - **在线全景模式**：当守护进程处于运行状态时，`doctor` 通过控制套接字读取 IPC 实时指标，输出当前活动链路模式、建联角色（`DialRole`）、传输协议、会话 ID、实时 RTT 与平滑 RTT、端到端丢包率、温备链路健康度、流量吞吐统计与全部对端连接快照；
 - **离线预检模式**：若套接字未响应或服务未拉起，自动回退至离线静态预检，验证配置文件结构、站点私钥材料就绪状态、`/dev/net/tun` 设备可用性及 IPv4 转发参数；
-- **防火墙与 TCP MSS Clamping 巡检**：针对自动模式验证 `nft` 工具就绪状态并确认针对出站隧道接口的 TCP MSS Clamping 规则生效；针对 `manual` 模式自动检查 `/etc/config/firewall` 的 `mtu_fix` 配置合规性，预防大包 MTU 黑洞。
+- **防火墙与 TCP MSS Clamping 巡检**：针对自动模式验证 `nft` 工具就绪状态并确认针对出站隧道接口的 TCP MSS Clamping 规则生效；针对 `manual` 模式自动检查 `/etc/config/firewall` 的 `mtu_fix` 配置合规性，预防大包 MTU 黑洞；
+- **`local ipv6:` 摘要（v0.5.18）**：在线模式在本地 IPv6 恢复快照可用时额外输出一行 `local ipv6:`，包含当前主端点、前缀、宽限期旧监听数量与最近变化时间/原因（前缀变化为 `prefix_changed`）。
 
 ```bash
 frp-tun doctor [-c /path/to/config.toml] [--socket /var/run/frp-tun.sock]
@@ -166,6 +175,7 @@ frp-tun doctor [-c /path/to/config.toml] [--socket /var/run/frp-tun.sock]
 [OK] active QoS: rtt=18ms (smoothed=19ms), loss=0.0% (pongs=10/10)
 [OK] standby carrier: direct-quic-v6 (healthy=true, fails=0)
 [INFO] recovery snapshot: IPv4 available=true, IPv6 available=true, peer gen=3 (2 peer candidates)
+[INFO] local ipv6: endpoint=[2001:db8:2::10]:51821 prefix=2001:db8:2::/64 grace=1 last change=2026-12-26T10:00:00Z (prefix_changed)
 [OK] traffic stats: tx=12.4 MiB (8420 pkts), rx=18.6 MiB (12050 pkts)
 === Peer Connections (1) ===
 - peer[site-b]: path=direct-quic, role=dialer, state=established
