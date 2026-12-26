@@ -245,4 +245,4 @@ mode = "nftables"
 # 端口漂移范围可选；这里保持默认的固定端口。
 ```
 
-`p2p.mtu_adjust` 仍只有 `suggest`（默认）、`auto`、`off`：对端支持协商时协商优先，`off` 只关闭单边调整。协商只降不升，5 分钟冷却，热更新接口、不断流；网络完全不通时没有路径确认，不会自动降 MTU。`listen_port_range` 不能与 `listen_port`、对端监听端口或 IPv6 `sync_port` 重叠；`manage_firewall = true` 时一次放行固定端口和整个范围。`frp-tun status` 的 `listen_port_drifts_24h` 只是 24 小时内已成功漂移的次数，不是开关。
+`p2p.mtu_adjust` 仍只有 `suggest`（默认）、`auto`、`off`：对端支持协商时协商优先，`off` 只关闭单边调整。协商只降不升，5 分钟冷却，热更新接口、不断流；网络完全不通时没有路径确认，不会自动降 MTU。`listen_port_range` 不能与 `listen_port`、对端监听端口或 IPv6 `sync_port` 重叠；`manage_firewall = true` 时一次放行固定端口和整个范围。`frp-tun status` 的 `listen_port_drifts_24h` 只是 24 小时内已成功漂移的次数，不是开关。v0.5.18 起端口漂移只统计 IPv4 直连失败：IPv6 打洞失败与 relay 结果不计入漂移信号，也不消耗 24 小时配额；真实网络或对端候选变化时失败窗口清零。

@@ -406,14 +406,14 @@ test('v0.5.18 release notes document dynamic IPv6 prefix recovery, IPv4-only dri
   assert.match(english, /100 times/i);
 });
 
-test('current release links point to v0.5.17 in both locales', () => {
+test('current release links point to v0.5.18 in both locales', () => {
   const pages = [
-    ['index.mdx', '/releases/v0.5.17/'],
-    ['en/index.mdx', '/en/releases/v0.5.17/'],
-    ['releases/index.mdx', '/releases/v0.5.17/'],
-    ['en/releases/index.mdx', '/en/releases/v0.5.17/'],
-    ['configuration/openwrt.mdx', '/releases/v0.5.17/'],
-    ['en/configuration/openwrt.mdx', '/en/releases/v0.5.17/'],
+    ['index.mdx', '/releases/v0.5.18/'],
+    ['en/index.mdx', '/en/releases/v0.5.18/'],
+    ['releases/index.mdx', '/releases/v0.5.18/'],
+    ['en/releases/index.mdx', '/en/releases/v0.5.18/'],
+    ['configuration/openwrt.mdx', '/releases/v0.5.18/'],
+    ['en/configuration/openwrt.mdx', '/en/releases/v0.5.18/'],
   ];
 
   for (const [page, currentReleasePath] of pages) {
@@ -421,17 +421,17 @@ test('current release links point to v0.5.17 in both locales', () => {
     assert.match(content, new RegExp(currentReleasePath.replaceAll('/', '\\/')),
       `${page} must link to ${currentReleasePath}`);
     if (page.endsWith('configuration/openwrt.mdx')) {
-      assert.match(content, /frp-tun_v0\.5\.17_/,
-        `${page} must use v0.5.17 binary names`);
+      assert.match(content, /frp-tun_v0\.5\.18_/,
+        `${page} must use v0.5.18 binary names`);
     }
   }
 
   const chineseIndex = readFileSync(path.join(root, 'src/content/docs/releases/index.mdx'), 'utf8');
   const englishIndex = readFileSync(path.join(root, 'src/content/docs/en/releases/index.mdx'), 'utf8');
-  assert.match(chineseIndex, /v0\.5\.17 \(当前稳定版本\)/);
-  assert.match(englishIndex, /v0\.5\.17 \(Current Stable Release\)/);
-  assert.doesNotMatch(chineseIndex, /v0\.5\.16 \(当前稳定版本\)/);
-  assert.doesNotMatch(englishIndex, /v0\.5\.16 \(Current Stable Release\)/);
+  assert.match(chineseIndex, /v0\.5\.18 \(当前稳定版本\)/);
+  assert.match(englishIndex, /v0\.5\.18 \(Current Stable Release\)/);
+  assert.doesNotMatch(chineseIndex, /v0\.5\.17 \(当前稳定版本\)/);
+  assert.doesNotMatch(englishIndex, /v0\.5\.17 \(Current Stable Release\)/);
 });
 
 test('v0.5.17 example, fields, and status observability are documented in both locales', () => {
@@ -459,6 +459,51 @@ test('v0.5.17 example, fields, and status observability are documented in both l
     }
     assert.match(content, /活动会话.*实际|actual port.*active session/i, `${page} must state that ports come from the active session`);
     assert.match(content, /无活动会话.*回退|falls back to the configured port/i, `${page} must state the configured-port fallback`);
+  }
+});
+
+test('v0.5.18 IPv6 recovery, drift quota, and status observability are documented in both locales', () => {
+  for (const page of ['configuration/full-reference.mdx', 'en/configuration/full-reference.mdx']) {
+    const content = readFileSync(path.join(root, 'src/content/docs', page), 'utf8');
+    assert.match(content, /字段字典对齐 v0\.5\.18|field dictionary aligned with v0\.5\.18/i, `${page} must align the field dictionary with v0.5.18`);
+    assert.match(content, /只统计 IPv4|only IPv4 direct|IPv4-only/i, `${page} must state that drift counts only IPv4 direct failures`);
+    assert.match(content, /60 秒|60[- ]second/, `${page} must state the lifetime tolerance`);
+    assert.match(content, /120 秒|120[- ]second/, `${page} must state the grace period`);
+    assert.match(content, /不控制 P2P|does not control P2P/i, `${page} must state that ipv6.enabled does not control P2P discovery`);
+    assert.match(content, /prefix_changed/, `${page} must mention prefix_changed`);
+    assert.match(content, /local ipv6:/, `${page} must mention the doctor local ipv6 line`);
+  }
+
+  for (const page of ['configuration/minimal-two-site.mdx', 'en/configuration/minimal-two-site.mdx']) {
+    const content = readFileSync(path.join(root, 'src/content/docs', page), 'utf8');
+    assert.match(content, /只统计 IPv4|only IPv4 direct|IPv4-only/i, `${page} must state that drift counts only IPv4 direct failures`);
+  }
+
+  for (const page of ['configuration/dual-stack-qos.mdx', 'en/configuration/dual-stack-qos.mdx']) {
+    const content = readFileSync(path.join(root, 'src/content/docs', page), 'utf8');
+    assert.match(content, /GUA/, `${page} must mention GUA-based P2P candidate discovery`);
+    assert.match(content, /120 秒|120[- ]second/, `${page} must state the 120-second grace period`);
+    assert.match(content, /prefix_changed/, `${page} must mention prefix_changed`);
+  }
+
+  for (const page of ['operations/cli-reference.mdx', 'en/operations/cli-reference.mdx']) {
+    const content = readFileSync(path.join(root, 'src/content/docs', page), 'utf8');
+    for (const field of [
+      'listen_port_drift_quota',
+      'listen_port_next_drift_at',
+      'DirectIPv4Failures',
+      'DirectIPv4FirstFailure',
+      'DirectIPv4ResultSeq',
+      'GraceEndpoints',
+      'LastReason',
+      'LastChanged',
+      'NetworkEpoch',
+      'local ipv6:',
+    ]) {
+      assert.match(content, new RegExp(field), `${page} must document ${field}`);
+    }
+    assert.match(content, /prefix_changed/, `${page} must mention prefix_changed`);
+    assert.match(content, /只统计 IPv4|only IPv4 direct|IPv4-only/i, `${page} must state that drift counts only IPv4 direct failures`);
   }
 });
 

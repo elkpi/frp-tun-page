@@ -117,6 +117,14 @@ Connects to the control socket of a running instance and retrieves real-time ope
 - `listen_port_drifts_24h`: the number of successful drifts in the last 24 hours, a count rather than a switch; 0 when `p2p.listen_port_range` is not configured.
 - `ListenPort` in the `Peers` array and `LocalEndpoint` in `Supervisor`: both report the actual port of the active session (the new port after a drift). When there is no active session, `ListenPort` falls back to the configured port.
 
+**v0.5.18 IPv6 prefix recovery and drift quota fields**:
+
+- `listen_port_drift_quota`: the allowed cap of direct port drifts in the 24-hour rolling window; 0 when `p2p.listen_port_range` is not configured.
+- `listen_port_next_drift_at`: the earliest time the next drift is allowed; omitted when a drift is allowed now or drift is not enabled.
+- `DirectIPv4Failures`, `DirectIPv4FirstFailure`, `DirectIPv4ResultSeq` under `Supervisor` in `Peers`: the consecutive failure count, first failure time, and result sequence for IPv4 direct dials only; port drift counts only IPv4 direct failures, excluding IPv6 hole-punching failures and relay results.
+- The `IPv6` snapshot under `Recovery` in `Peers`: `Endpoint` (current primary endpoint), `Prefix` (current prefix), `GraceEndpoints` (old listener endpoints in the 120-second grace period), `LastReason` (`prefix_changed` for a prefix change, `address_changed` for a same-prefix address change), `LastChanged`, and `NetworkEpoch`. Same-set TTL refreshes and grace expiry do not increment `NetworkEpoch`.
+- The `Recovery` digest includes the local `NetworkEpoch` and peer `BootID`; peer candidate topology changes reset punch inference.
+
 ```bash
 frp-tun status [--socket /var/run/frp-tun.sock]
 ```
@@ -131,7 +139,8 @@ frp-tun status [--socket /var/run/frp-tun.sock]
 
 - **Online Panoramic Inspection**: When the daemon is active, `doctor` communicates via the UNIX domain control socket to retrieve live IPC telemetry, including active carrier path, connection role (`DialRole`), transport protocol, session identifier, current & smoothed RTT, loss rates, standby carrier health, traffic statistics, and peer connection snapshots;
 - **Offline Preflight Inspection**: If the socket is unreachable or the service is stopped, `doctor` automatically falls back to offline environment verification, validating configuration syntax, site identity private key readiness, `/dev/net/tun` device availability, and IPv4 forwarding authorization;
-- **Firewall & TCP MSS Clamping Verification**: Under automatic mode, verifies the presence of `nft` in `PATH` and confirms bidirectional TCP MSS Clamping insertion for outbound tunnel interfaces; under `manual` mode, checks `/etc/config/firewall` zone `mtu_fix` compliance to prevent MTU blackholes.
+- **Firewall & TCP MSS Clamping Verification**: Under automatic mode, verifies the presence of `nft` in `PATH` and confirms bidirectional TCP MSS Clamping insertion for outbound tunnel interfaces; under `manual` mode, checks `/etc/config/firewall` zone `mtu_fix` compliance to prevent MTU blackholes;
+- **`local ipv6:` summary (v0.5.18)**: in online mode, when the local IPv6 recovery snapshot is available, an extra `local ipv6:` line shows the current primary endpoint, prefix, number of old listeners in the grace period, and the last change time/reason (`prefix_changed` for a prefix change).
 
 ```bash
 frp-tun doctor [-c /path/to/config.toml] [--socket /var/run/frp-tun.sock]
@@ -148,6 +157,7 @@ frp-tun doctor [-c /path/to/config.toml] [--socket /var/run/frp-tun.sock]
 [OK] active QoS: rtt=18ms (smoothed=19ms), loss=0.0% (pongs=10/10)
 [OK] standby carrier: direct-quic-v6 (healthy=true, fails=0)
 [INFO] recovery snapshot: IPv4 available=true, IPv6 available=true, peer gen=3 (2 peer candidates)
+[INFO] local ipv6: endpoint=[2001:db8:2::10]:51821 prefix=2001:db8:2::/64 grace=1 last change=2026-12-26T10:00:00Z (prefix_changed)
 [OK] traffic stats: tx=12.4 MiB (8420 pkts), rx=18.6 MiB (12050 pkts)
 === Peer Connections (1) ===
 - peer[site-b]: path=direct-quic, role=dialer, state=established
