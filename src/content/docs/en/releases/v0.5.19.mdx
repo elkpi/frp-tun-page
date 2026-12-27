@@ -1,0 +1,78 @@
+---
+title: frp-tun v0.5.19
+description: 'Fixes idle QUIC path MTU probe wakeup failures and periodic peer IPv4 candidate refreshes that could trigger renumbering, session rebuilds, and packet loss on healthy direct paths.'
+slug: en/releases/v0.5.19
+version: v0.5.19
+status: release
+published: true
+---
+
+> **Official release**
+>
+> **Release date**: December 28, 2026
+>
+> **Assets**: UPX-compressed binaries for five architectures and checksum manifest
+>
+> **License**: See the [End User License Agreement (EULA)](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md).
+
+## Summary
+
+- **Idle QUIC path MTU probe wakeup**: On an unfragmented QUIC path that has not yet confirmed its path MTU, when a large probe is synchronously rejected with `DatagramTooLargeError` / `SizeError`, a 16-byte control-frame probe with an independent random nonce (20 bytes including the 4-byte frame header) is sent to wake quic-go's idle DPLPMTUD send loop. The small probe never confirms the MTU; the path still requires an echo of the original-sized probe, and cancellation, timeout, and downgrade-floor semantics are unchanged.
+- **Suppress periodic refresh renumbering on healthy IPv4 direct paths**: While a healthy active IPv4 P2P direct session exists, Supervisor no longer treats a local IPv4 discovery-cache `Prepared=false→true` transition (3-minute TTL) or a peer IPv4 CGNAT candidate port refresh as a trigger for active renumbering and recovery, avoiding both ends independently promoting and closing the session in use; the candidate endpoint set is still updated and used for freshness checks.
+- **Keep real-change and failure recovery**: Health now also requires `NetworkValid`, no consecutive active-probe failures (`actFails == 0`), and no pending handoff. Peer reboot, local topology changes (network epoch, availability, endpoint, interface, or route fingerprint), an invalid active session, probe failures, and pending handoffs still trigger recovery normally. A suppressed candidate refresh still invalidates in-flight IPv4 candidates, pending dials, pending standby promotion, and the matching recovery race so stale endpoints are not kept.
+- **Configuration and compatibility**: No new configuration items, and no changes to authentication, candidate updates, hole-punching frames, data-plane, or state-journal / local IPC formats; older and newer peers remain compatible.
+- **Observability and operations**: No new `status` / `doctor` fields. Logs should show fewer `established carrier path` and same-family renumber events caused by periodic discovery-cache refreshes or IPv4 candidate port refreshes, while real topology changes and failure recovery keep their existing logs. `frp-tun version` reports `v0.5.19`.
+
+## Downloads
+
+The links below point to the official v0.5.19 GitHub Release on this site. SHA256 digests for all five architecture binaries are provided in the release `checksums.txt`; verify locally before deployment.
+
+| Architecture | File | Download |
+|---|---|---|
+| Linux amd64 | `frp-tun_v0.5.19_amd64` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_amd64) |
+| Linux arm | `frp-tun_v0.5.19_arm` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_arm) |
+| Linux arm64 | `frp-tun_v0.5.19_arm64` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_arm64) |
+| Linux mips | `frp-tun_v0.5.19_mips-softfloat` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_mips-softfloat) |
+| Linux mipsle | `frp-tun_v0.5.19_mipsle-softfloat` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_mipsle-softfloat) |
+| Checksum manifest | `checksums.txt` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/checksums.txt) |
+
+## Verification
+
+Download the required assets into one directory and run `sha256sum -c checksums.txt`. If downloading only one architecture, compare its digest with the corresponding value below.
+
+```text
+b6b0ab82f913b03f725a8e511a565ffe3ea6b88d06c89e78db56ad3a82a050e7  frp-tun_v0.5.19_amd64
+5714389992ad002c80a3d58cb26df8bfad88b77972f1206d8d495f959d4a86aa  frp-tun_v0.5.19_arm
+41c13fe2ac15d02b86425c8faa15ace352097ae454e1561d9c8e16b8297e8dd0  frp-tun_v0.5.19_arm64
+2aa36d28522cdfd64b724a14d9bd120f97cd2dd3d3def422603037c0157b0752  frp-tun_v0.5.19_mips-softfloat
+94463bbaec1b8ed0d3c77daac0a201db30c807632badbcaed2d5e44573f12793  frp-tun_v0.5.19_mipsle-softfloat
+```
+
+## Validated scope
+
+- SHA256 digests for all five architecture binaries were downloaded and verified with `sha256sum -c checksums.txt`, matching the upstream `elkpi/frp-tun` v0.5.19 Release asset digests. The manifest digest is `c1f800311b81780e73c38aa420d86148711c135eeee11b4e9c6e9f9289c6f23e`.
+- Upstream CI's Unit and loopback integration (race, with a real loopback frps) and cross-builds for amd64, arm64, arm, mips, and mipsle all passed; the upstream Release workflow published the v0.5.19 assets. The local environment could not run `-race` because of TSan `unsupported VMA range`.
+- Targeted and package-level Go tests, `go vet`, 90 Python workflow tests, the protocol dependency gate, and five-architecture cross-builds with artifact verification passed locally.
+- New tests cover idle QUIC / in-memory MTU wakeup, short-wake non-confirmation, cancellation after wake, and real-QUIC loopback idle probing, plus Supervisor regression coverage for healthy active IPv4 refresh suppression, local cache recovery suppression, invalid-active recovery, peer-reboot recovery, probe-failure / handoff recovery, and in-flight candidate invalidation.
+- Upgrade observation was completed in a two-device test environment: over a window of about 1 hour 50 minutes, the active IPv4 P2P session kept the same ID and 90 bidirectional samples (small and large packets) all showed 0% packet loss; logs recorded multiple peer candidate `changed=true` events and TTL refreshes with no same-family renumbering. These results describe only this limited test-environment observation and are not a general SLA, complex-NAT, or performance claim.
+- Resource targets are unchanged: 128MB RAM / 32MB Flash remains the support target. Devices with 64MB/16MB memory remain a stress-evaluation tier, not a supported claim.
+
+## Known limitations
+
+- The idle QUIC wakeup only addresses quic-go not being woken for DPLPMTUD when a path is unconfirmed and datagrams are rejected as too large; it does not bypass authentication, bidirectional MTU confirmation, or the downgrade floor, and cannot guarantee that every NAT/firewall path completes large-packet probing.
+- Suppression of IPv4 peer candidate refresh and local discovery-cache recovery applies only to healthy active IPv4 P2P direct paths; IPv6 renumbering, local topology changes, peer reboot, invalid active sessions, probe failures, and pending handoffs still recover under the existing rules.
+- Nonzero `SO_MARK` policy routing, physical OpenWrt hardware compatibility, and performance gains are not verified; this release claims neither performance gains nor lower resource usage.
+- Cross-compiled assets are not a compatibility guarantee for specific hardware, sustained heavy load, complex NAT, or long-term stability.
+- The software has no automatic updates or availability SLA; see the [EULA](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md).
+
+## Upgrade
+
+During a maintenance window, back up the existing configuration and binary and prepare an independent rollback path. Download the binary for the target architecture and verify its digest, then stop the service, replace the binary, and restart. Run `frp-tun doctor` to check status. When an enabled journal exists, restart restores its committed configuration; use `frp-tun apply` to change configuration. This release adds no configuration items and changes no protocol or state formats, so no configuration changes are needed before or after upgrading. See [Upgrade & rollback](/en/operations/upgrade-rollback/) and the [Configuration reference](/en/configuration/full-reference/).
+
+## Rollback
+
+Stop the service, restore the backed-up binary, restart, and check status. This release has no configuration changes, so no configuration adjustment is needed when reverting the binary. Consult the target version's release notes and journal behavior first.
+
+## Withdrawal
+
+For serious security or stability issues, maintainers will mark the public Release as withdrawn and publish a notice according to [SECURITY.md](https://github.com/elkpi/frp-tun-page/blob/main/SECURITY.md).
