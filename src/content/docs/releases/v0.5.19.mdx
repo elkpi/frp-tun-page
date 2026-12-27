@@ -1,0 +1,78 @@
+---
+title: frp-tun v0.5.19
+description: '修复空闲 QUIC 路径的 MTU 探测唤醒失败，以及健康 IPv4 直连因周期性候选刷新被误触发改号、会话重建与丢包。'
+slug: releases/v0.5.19
+version: v0.5.19
+status: release
+published: true
+---
+
+> **正式发布版本**
+>
+> **发布日期**：2026 年 12 月 28 日
+>
+> **发布文件**：五种架构的 UPX 二进制与校验和文件
+>
+> **使用许可**：遵循[最终用户许可协议 (EULA)](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md)
+
+## 摘要
+
+- **空闲 QUIC 路径的 MTU 探测唤醒**：在不分片 QUIC 路径尚未完成路径 MTU 确认、且大探针被 `DatagramTooLargeError` / `SizeError` 同步拒绝时，发送一个独立随机 nonce 的 16 字节控制帧小探针（含 4 字节帧头共 20 字节），唤醒 quic-go 空闲状态下的 DPLPMTUD 发送循环；该小探针不会被当作大包确认，路径 MTU 仍须由原尺寸探针双向回显确认，取消、超时与降级下限语义保持不变。
+- **抑制健康 IPv4 直连的周期性候选刷新改号**：Supervisor 在存在健康活动 IPv4 P2P 直连时，不再把本地 IPv4 发现缓存 `Prepared=false→true`（3 分钟 TTL）或对端 IPv4 CGNAT 候选端口刷新当作主动改号与恢复触发条件，避免双端各自晋升后互相关闭正在使用的会话；候选端点集合仍正常更新并用于新鲜度检查。
+- **保留真实变化与失效恢复**：健康判定同时要求会话 `NetworkValid`、活动探针无连续失败（`actFails == 0`）且不处于交接中；对端重启、本地拓扑变化（网络纪元、可用性、端点、接口或路由指纹变化）、活动会话失效、探针失败或交接中仍正常触发恢复。被抑制的候选刷新仍会使在途 IPv4 候选、pending 拨号、待晋升 standby 与对应恢复竞速失效，避免继续等待旧端点。
+- **配置与兼容性**：不新增配置项，不修改认证、候选更新、打洞帧、数据面或状态 journal / 本地 IPC 格式；新旧版本对端保持兼容。
+- **可观测性与运维**：不新增 `status` / `doctor` 字段；日志中因周期性发现缓存刷新或 IPv4 候选端口刷新导致的 `established carrier path` 与同族改号事件应减少，真实拓扑变化与失效恢复仍保留原有日志。`frp-tun version` 显示 `v0.5.19`。
+
+## 下载与二进制资产
+
+以下链接指向官网 v0.5.19 GitHub Release。五种架构二进制均已按同一 Release 的 `checksums.txt` 提供 SHA256 摘要，部署前请在本地完成校验。
+
+| 架构 | 文件 | 下载 |
+|---|---|---|
+| Linux amd64 | `frp-tun_v0.5.19_amd64` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_amd64) |
+| Linux arm | `frp-tun_v0.5.19_arm` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_arm) |
+| Linux arm64 | `frp-tun_v0.5.19_arm64` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_arm64) |
+| Linux mips | `frp-tun_v0.5.19_mips-softfloat` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_mips-softfloat) |
+| Linux mipsle | `frp-tun_v0.5.19_mipsle-softfloat` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/frp-tun_v0.5.19_mipsle-softfloat) |
+| 校验清单 | `checksums.txt` | [下载](https://github.com/elkpi/frp-tun-page/releases/download/v0.5.19/checksums.txt) |
+
+## 验证
+
+将所需资产下载到同一目录后运行 `sha256sum -c checksums.txt`。如只下载单个架构，请将该文件的摘要与下表对应值比较。
+
+```text
+b6b0ab82f913b03f725a8e511a565ffe3ea6b88d06c89e78db56ad3a82a050e7  frp-tun_v0.5.19_amd64
+5714389992ad002c80a3d58cb26df8bfad88b77972f1206d8d495f959d4a86aa  frp-tun_v0.5.19_arm
+41c13fe2ac15d02b86425c8faa15ace352097ae454e1561d9c8e16b8297e8dd0  frp-tun_v0.5.19_arm64
+2aa36d28522cdfd64b724a14d9bd120f97cd2dd3d3def422603037c0157b0752  frp-tun_v0.5.19_mips-softfloat
+94463bbaec1b8ed0d3c77daac0a201db30c807632badbcaed2d5e44573f12793  frp-tun_v0.5.19_mipsle-softfloat
+```
+
+## 已验证范围
+
+- 五种架构发行二进制已下载并逐项通过 `sha256sum -c checksums.txt`，且与上游 `elkpi/frp-tun` v0.5.19 Release 资产摘要一致；`checksums.txt` 自身摘要为 `c1f800311b81780e73c38aa420d86148711c135eeee11b4e9c6e9f9289c6f23e`。
+- 上游 CI 的 Unit and loopback integration（race，含真实环回 frps）与 amd64、arm64、arm、mips、mipsle 五架构交叉构建全部通过；上游 Release 工作流成功发布 `v0.5.19` 资产。本地环境因 TSan `unsupported VMA range` 无法执行 `-race`。
+- 本地针对性与包级 Go 测试、`go vet`、90 项 Python 工作流测试、协议依赖门禁、五架构交叉构建与产物校验通过。
+- 新增测试覆盖空闲 QUIC / 内存链路 MTU 唤醒、短探针不确认 MTU、唤醒后取消、真实 QUIC 环回空闲探测，以及 Supervisor 健康活动 IPv4 抑制刷新、本地缓存恢复抑制、无效活动恢复、对端重启恢复、探针失败/交接中恢复与在途候选失效。
+- 在双机测试环境完成升级观察：约 1 小时 50 分钟窗口内活动 IPv4 P2P 会话保持同一 ID，90 次双向采样（小包与大包）均为 0% 丢包；期间日志出现多次对端候选 `changed=true` 与 TTL 刷新，未发生同族改号。该结果仅代表该测试环境的有限观察，不构成通用 SLA、复杂 NAT 或性能承诺。
+- 资源目标未改变：128MB RAM / 32MB Flash 仍是支持目标；64MB/16MB 仍为压力评估档，非支持声明。
+
+## 已知限制
+
+- 空闲 QUIC 唤醒只解决 quic-go 在路径未确认时不被超限 datagram 唤醒 DPLPMTUD 的情况；不绕过认证、MTU 双向确认或降级下限，也不保证所有 NAT/防火墙路径都能完成大包探测。
+- IPv4 对端候选刷新与本地发现缓存恢复的抑制仅作用于健康活动 IPv4 P2P 直连；IPv6 改号、本地拓扑变化、对端重启、活动会话失效、探针失败与交接中仍按既有规则恢复。
+- 非零 `SO_MARK` 策略路由、物理 OpenWrt 硬件兼容性与性能收益尚未验证；本版不宣称性能收益或更低的资源占用。
+- 交叉编译资产不构成特定硬件、持续高负载、复杂 NAT 或长期稳定性的兼容性保证。
+- 软件不提供自动更新或可用性 SLA；请参阅 [EULA](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md)。
+
+## 升级
+
+在维护窗口备份现有配置和旧版二进制，确认独立回退路径。下载匹配架构的二进制并核对摘要后，停止服务、替换二进制并重启，再运行 `frp-tun doctor` 检查状态。已有启用 journal 时，重启恢复已提交配置；需要更改配置时使用 `frp-tun apply`。本版不新增配置项，也不修改协议与状态格式，升级前后无需修改配置。详见[升级与回退](/operations/upgrade-rollback/)及[配置参考](/configuration/full-reference/)。
+
+## 回退
+
+停止服务，恢复备份的旧版二进制，再启动并检查状态。本版不涉及配置变更；回退二进制前后无需调整配置。操作前请核对目标旧版的发行说明及其 journal 行为。
+
+## 撤回
+
+如发现重大安全或稳定性问题，维护者将在公开 Release 页面标记撤回，并按 [SECURITY.md](https://github.com/elkpi/frp-tun-page/blob/main/SECURITY.md) 发布通告。

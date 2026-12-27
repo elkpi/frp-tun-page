@@ -97,6 +97,7 @@ test('all documentation pages have an English counterpart', () => {
     'en/releases/v0.5.16.mdx',
     'en/releases/v0.5.17.mdx',
     'en/releases/v0.5.18.mdx',
+    'en/releases/v0.5.19.mdx',
   ];
 
   for (const page of expectedEnglishPages) {
@@ -406,14 +407,63 @@ test('v0.5.18 release notes document dynamic IPv6 prefix recovery, IPv4-only dri
   assert.match(english, /100 times/i);
 });
 
-test('current release links point to v0.5.18 in both locales', () => {
+test('v0.5.19 release notes document idle QUIC MTU wakeup, session stability, and verification boundaries', () => {
+  const chinesePath = path.join(root, 'src/content/docs/releases/v0.5.19.mdx');
+  const englishPath = path.join(root, 'src/content/docs/en/releases/v0.5.19.mdx');
+  assert.equal(existsSync(chinesePath), true, 'Chinese v0.5.19 release notes must exist');
+  assert.equal(existsSync(englishPath), true, 'English v0.5.19 release notes must exist');
+
+  const chinese = readFileSync(chinesePath, 'utf8');
+  const english = readFileSync(englishPath, 'utf8');
+  const digests = [
+    'c1f800311b81780e73c38aa420d86148711c135eeee11b4e9c6e9f9289c6f23e',
+    'b6b0ab82f913b03f725a8e511a565ffe3ea6b88d06c89e78db56ad3a82a050e7',
+    '5714389992ad002c80a3d58cb26df8bfad88b77972f1206d8d495f959d4a86aa',
+    '41c13fe2ac15d02b86425c8faa15ace352097ae454e1561d9c8e16b8297e8dd0',
+    '2aa36d28522cdfd64b724a14d9bd120f97cd2dd3d3def422603037c0157b0752',
+    '94463bbaec1b8ed0d3c77daac0a201db30c807632badbcaed2d5e44573f12793',
+  ];
+  for (const content of [chinese, english]) {
+    assert.match(content, /^version: v0\.5\.19$/m);
+    assert.match(content, /^status: release$/m);
+    assert.match(content, /^published: true$/m);
+    assert.match(content, /QUIC/);
+    assert.match(content, /MTU/);
+    assert.match(content, /DPLPMTUD/);
+    assert.match(content, /IPv4/);
+    assert.match(content, /会话|session/i);
+    assert.match(content, /丢包|packet loss/i);
+    assert.match(content, /候选|candidate/i);
+    assert.match(content, /checksums\.txt/);
+    for (const digest of digests) {
+      assert.match(content, new RegExp(digest));
+    }
+    assert.match(content, /frp-tun-page\/releases\/download\/v0\.5\.19\//);
+    assert.match(content, /128MB RAM \/ 32MB Flash/);
+    assert.match(content, /64MB\/16MB/);
+  }
+  assert.match(chinese, /^slug: releases\/v0\.5\.19$/m);
+  assert.match(chinese, /2026 年 12 月 28 日/);
+  assert.match(chinese, /不新增配置项/);
+  assert.match(chinese, /不宣称性能收益/);
+  assert.match(chinese, /双机.*观察|测试环境.*观察/);
+  assert.match(chinese, /非零.*SO_MARK.*未验证/);
+  assert.match(english, /^slug: en\/releases\/v0\.5\.19$/m);
+  assert.match(english, /December 28, 2026/);
+  assert.match(english, /no new configuration/i);
+  assert.match(english, /claims neither performance gains/i);
+  assert.match(english, /two-device|test environment/i);
+  assert.match(english, /nonzero.*SO_MARK.*not verified/i);
+});
+
+test('current release links point to v0.5.19 in both locales', () => {
   const pages = [
-    ['index.mdx', '/releases/v0.5.18/'],
-    ['en/index.mdx', '/en/releases/v0.5.18/'],
-    ['releases/index.mdx', '/releases/v0.5.18/'],
-    ['en/releases/index.mdx', '/en/releases/v0.5.18/'],
-    ['configuration/openwrt.mdx', '/releases/v0.5.18/'],
-    ['en/configuration/openwrt.mdx', '/en/releases/v0.5.18/'],
+    ['index.mdx', '/releases/v0.5.19/'],
+    ['en/index.mdx', '/en/releases/v0.5.19/'],
+    ['releases/index.mdx', '/releases/v0.5.19/'],
+    ['en/releases/index.mdx', '/en/releases/v0.5.19/'],
+    ['configuration/openwrt.mdx', '/releases/v0.5.19/'],
+    ['en/configuration/openwrt.mdx', '/en/releases/v0.5.19/'],
   ];
 
   for (const [page, currentReleasePath] of pages) {
@@ -421,17 +471,17 @@ test('current release links point to v0.5.18 in both locales', () => {
     assert.match(content, new RegExp(currentReleasePath.replaceAll('/', '\\/')),
       `${page} must link to ${currentReleasePath}`);
     if (page.endsWith('configuration/openwrt.mdx')) {
-      assert.match(content, /frp-tun_v0\.5\.18_/,
-        `${page} must use v0.5.18 binary names`);
+      assert.match(content, /frp-tun_v0\.5\.19_/,
+        `${page} must use v0.5.19 binary names`);
     }
   }
 
   const chineseIndex = readFileSync(path.join(root, 'src/content/docs/releases/index.mdx'), 'utf8');
   const englishIndex = readFileSync(path.join(root, 'src/content/docs/en/releases/index.mdx'), 'utf8');
-  assert.match(chineseIndex, /v0\.5\.18 \(当前稳定版本\)/);
-  assert.match(englishIndex, /v0\.5\.18 \(Current Stable Release\)/);
-  assert.doesNotMatch(chineseIndex, /v0\.5\.17 \(当前稳定版本\)/);
-  assert.doesNotMatch(englishIndex, /v0\.5\.17 \(Current Stable Release\)/);
+  assert.match(chineseIndex, /v0\.5\.19 \(当前稳定版本\)/);
+  assert.match(englishIndex, /v0\.5\.19 \(Current Stable Release\)/);
+  assert.doesNotMatch(chineseIndex, /v0\.5\.18 \(当前稳定版本\)/);
+  assert.doesNotMatch(englishIndex, /v0\.5\.18 \(Current Stable Release\)/);
 });
 
 test('v0.5.17 example, fields, and status observability are documented in both locales', () => {
