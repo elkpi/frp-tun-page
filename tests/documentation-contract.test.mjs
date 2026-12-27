@@ -456,14 +456,14 @@ test('v0.5.19 release notes document idle QUIC MTU wakeup, session stability, an
   assert.match(english, /nonzero.*SO_MARK.*not verified/i);
 });
 
-test('current release links point to v0.5.18 in both locales', () => {
+test('current release links point to v0.5.19 in both locales', () => {
   const pages = [
-    ['index.mdx', '/releases/v0.5.18/'],
-    ['en/index.mdx', '/en/releases/v0.5.18/'],
-    ['releases/index.mdx', '/releases/v0.5.18/'],
-    ['en/releases/index.mdx', '/en/releases/v0.5.18/'],
-    ['configuration/openwrt.mdx', '/releases/v0.5.18/'],
-    ['en/configuration/openwrt.mdx', '/en/releases/v0.5.18/'],
+    ['index.mdx', '/releases/v0.5.19/'],
+    ['en/index.mdx', '/en/releases/v0.5.19/'],
+    ['releases/index.mdx', '/releases/v0.5.19/'],
+    ['en/releases/index.mdx', '/en/releases/v0.5.19/'],
+    ['configuration/openwrt.mdx', '/releases/v0.5.19/'],
+    ['en/configuration/openwrt.mdx', '/en/releases/v0.5.19/'],
   ];
 
   for (const [page, currentReleasePath] of pages) {
@@ -471,17 +471,17 @@ test('current release links point to v0.5.18 in both locales', () => {
     assert.match(content, new RegExp(currentReleasePath.replaceAll('/', '\\/')),
       `${page} must link to ${currentReleasePath}`);
     if (page.endsWith('configuration/openwrt.mdx')) {
-      assert.match(content, /frp-tun_v0\.5\.18_/,
-        `${page} must use v0.5.18 binary names`);
+      assert.match(content, /frp-tun_v0\.5\.19_/,
+        `${page} must use v0.5.19 binary names`);
     }
   }
 
   const chineseIndex = readFileSync(path.join(root, 'src/content/docs/releases/index.mdx'), 'utf8');
   const englishIndex = readFileSync(path.join(root, 'src/content/docs/en/releases/index.mdx'), 'utf8');
-  assert.match(chineseIndex, /v0\.5\.18 \(当前稳定版本\)/);
-  assert.match(englishIndex, /v0\.5\.18 \(Current Stable Release\)/);
-  assert.doesNotMatch(chineseIndex, /v0\.5\.17 \(当前稳定版本\)/);
-  assert.doesNotMatch(englishIndex, /v0\.5\.17 \(Current Stable Release\)/);
+  assert.match(chineseIndex, /v0\.5\.19 \(当前稳定版本\)/);
+  assert.match(englishIndex, /v0\.5\.19 \(Current Stable Release\)/);
+  assert.doesNotMatch(chineseIndex, /v0\.5\.18 \(当前稳定版本\)/);
+  assert.doesNotMatch(englishIndex, /v0\.5\.18 \(Current Stable Release\)/);
 });
 
 test('v0.5.17 example, fields, and status observability are documented in both locales', () => {
