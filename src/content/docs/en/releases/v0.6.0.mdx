@@ -1,0 +1,78 @@
+---
+title: frp-tun v0.6.0
+description: 'Operational stability and observability improvements: immediate MTU downgrades with cooled upgrades, relay control-exchange negotiation, per-peer inner-IP traffic/reject counters and effective capability status, recovery progress and failure summaries, plus dynamic IPv6 prefix concurrency and rollback hardening.'
+slug: en/releases/v0.6.0
+version: v0.6.0
+status: release
+published: true
+---
+
+> **Official release**
+>
+> **Release date**: January 1, 2027
+>
+> **Assets**: UPX-compressed binaries for five architectures and checksum manifest
+>
+> **License**: See the [End User License Agreement (EULA)](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md).
+
+## Summary
+
+- **Enhanced two-end MTU negotiation**: Confirmed path-limit reductions are hot-applied immediately; increases wait for a 5-minute cooldown, and upward advertisements under 32 bytes converge within at most 30 seconds. The authenticated control exchange via frps for STCP/private Hub paths also participates in round-tagged negotiation, while remaining compatible with zero-tag direct capabilities from v0.5.17–v0.5.19 peers. New status fields include `desired_mtu`, `mtu_apply_error`/`mtu_apply_error_at`, and `mtu_path_unusable`/`mtu_path_unusable_peers`, with bounded backoff retries for the same target.
+- **`auto` observability and per-reason counters**: Adds per-peer inner-IP counters `ip_traffic` (`ip_traffic_available`, `ip_traffic_generation`, and `TxDroppedNoPath`, `TxDroppedEngineUnavailable`, `TxDroppedWriteFailed`, `TxDroppedQueueFull`, `TxDroppedOversize`, `RxDroppedWriteFailed`) and `ip_rejects` (`invalid_packet`, `no_route`, `unauthorized_source`, `unauthorized_destination`, `stale_path`). Explicitly reports `standby_requested`/`standby_effective`/`standby_reason` and `qos_requested`/`qos_effective`/`qos_reason`/`qos_state` (`auto`/`tun-quic` give explicit reasons without silently creating extra sessions), and adds `plane_*`, `forwarding`/`forwarding_generation`, `mapping_*`, and `port_drift_available`/`port_drift_block_reason` status fields.
+- **Recovery progress and failure summary**: Supervisor keeps a bounded summary of the latest active-path failure (`LastFailure*`: kind, time, session, family, consecutive failures, network epoch, standby eligibility, recovery action). `RecoveryProgress` records timestamps for `started` → `authenticated_candidate` → `forwarding` → `ended`. Repeated candidate failures are rate-limited per reason, retaining suppression counts and first/last times, and flushed when recovery succeeds or exits.
+- **Early candidate refresh**: IPv4 candidates refresh about 15–20 seconds before hard expiry to avoid brief withdrawals and canceled re-dials during regular cache renewal; real network or peer candidate topology changes still reset the direct-failure window.
+- **Dynamic IPv6 prefix concurrency and rollback hardening**: Dynamic prefixes publish `ActivePrefixes`/state only after packet-filter authorization commits; staging failures, authorization/firewall failures, or context cancellation roll back newly installed routes, rules, blackholes, and WireGuard AllowedIPs; concurrent multi-peer commits revalidate cross-peer conflicts and budgets; `ForgetPrefix`/`ForgetPeer`/`DisableIPv6` interleaved with in-flight commits preserve isolation guards consistently.
+- **Configuration and compatibility**: No new configuration items, and no incompatible changes to authentication, candidate updates, hole-punching frames, data plane, or state-journal / local IPC formats. Older peers remain compatible (zero-tag direct capabilities from v0.5.17–v0.5.19 peers are re-confirmed by the new end under existing semantics; those older releases do not negotiate on the relay control exchange via frps and fall back to unilateral `mtu_adjust` after timeout). New `status`/`perf` fields are backward-compatible additions; `frp-tun version` reports `v0.6.0`.
+
+## Downloads
+
+The links below point to the official v0.6.0 GitHub Release on this site. SHA256 digests for all five architecture binaries are provided in the release `checksums.txt`; verify locally before deployment.
+
+| Architecture | File | Download |
+|---|---|---|
+| Linux amd64 | `frp-tun_v0.6.0_amd64` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.6.0/frp-tun_v0.6.0_amd64) |
+| Linux arm | `frp-tun_v0.6.0_arm` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.6.0/frp-tun_v0.6.0_arm) |
+| Linux arm64 | `frp-tun_v0.6.0_arm64` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.6.0/frp-tun_v0.6.0_arm64) |
+| Linux mips | `frp-tun_v0.6.0_mips-softfloat` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.6.0/frp-tun_v0.6.0_mips-softfloat) |
+| Linux mipsle | `frp-tun_v0.6.0_mipsle-softfloat` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.6.0/frp-tun_v0.6.0_mipsle-softfloat) |
+| Checksum manifest | `checksums.txt` | [Download](https://github.com/elkpi/frp-tun-page/releases/download/v0.6.0/checksums.txt) |
+
+## Verification
+
+Download the required assets into one directory and run `sha256sum -c checksums.txt`. If downloading only one architecture, compare its digest with the corresponding value below.
+
+```text
+634f169c9b4f1f8c980a9a329adb0de758d6ea868075fa920fcd9a9b9d29fe95  frp-tun_v0.6.0_amd64
+ab732ebcc59427a998d68702ba51c0d65d1567135107d67e8b6a26e71ee45c97  frp-tun_v0.6.0_arm
+f1335e46efef13fe62af6eea817b8e3dd4c59644e3bcf34174eeb2ba1c859155  frp-tun_v0.6.0_arm64
+300634889f6c5198557525cdcfb0beb05362d87c0fcb70a915ce9125d723f6db  frp-tun_v0.6.0_mips-softfloat
+fc72bb85d3ad82f67ff86aa0d5935b22c727810a47e4029183bceb691a9db1cb  frp-tun_v0.6.0_mipsle-softfloat
+```
+
+## Validated scope
+
+- SHA256 digests for all five architecture binaries were downloaded and verified with `sha256sum -c checksums.txt`, matching the upstream `elkpi/frp-tun` v0.6.0 Release asset digests. The manifest digest is `6b54660b32415f3e2a8cef6aabca96818e541a9aa84cb3e10aad57fdd23de0a6`.
+- Upstream CI's Unit and loopback integration (race, with a real loopback frps) and cross-builds for amd64, arm64, arm, mips, and mipsle all passed; the upstream Release workflow published the v0.6.0 assets. The local environment could not run `-race` because of TSan `unsupported VMA range`.
+- Local full Go tests (strict real frps, 24 packages), `go vet`, 90 Python workflow tests, the protocol dependency gate, and five-architecture UPX cross-builds with artifact verification passed. Regression coverage includes MTU downgrade/upgrade convergence, legacy zero-tag peers, prefix authorization commit ordering, dynamic-prefix concurrency conflicts and failure rollback, and startup cancellation sources.
+- Official v0.6.0 assets were deployed to a two-device OpenWrt test environment and passed a low-load regression: SHA-256 matched the Release `checksums.txt`, configuration checks passed, `p2p` forwarding was active with `effective_mtu=1280`, bidirectional normal and 1200B pings showed 0% packet loss, steady-state drop counters did not grow, and no error logs were recorded. These results describe only this limited low-load test-environment observation and are not a general SLA, complex-NAT, or performance claim.
+- Resource targets are unchanged: 128MB RAM / 32MB Flash remains the support target. Devices with 64MB/16MB memory remain a stress-evaluation tier, not a supported claim.
+
+## Known limitations
+
+- Nonzero `SO_MARK` policy routing, privileged physical OpenWrt kernel routing/firewall validation, and performance gains are not verified; this release claims neither performance gains nor lower resource usage.
+- Interoperability with real v0.5.17–v0.5.19 builds is currently covered by behavioral-stand-in unit tests and has not been validated on real mixed-version hardware; mixed-version relay paths still fall back to unilateral `mtu_adjust`.
+- Both test devices currently have no dynamic IPv6 prefix on their LAN, so dynamic-prefix activation and failure-injection branches were not triggered on real hardware.
+- Cross-compiled assets are not a compatibility guarantee for specific hardware, sustained heavy load, complex NAT, or long-term stability.
+- The software has no automatic updates or availability SLA; see the [EULA](https://github.com/elkpi/frp-tun-page/blob/main/EULA.md).
+
+## Upgrade
+
+During a maintenance window, back up the existing configuration and binary and prepare an independent rollback path. Download the binary for the target architecture and verify its digest, then stop the service, replace the binary, and restart. Run `frp-tun doctor` to check status. When an enabled journal exists, restart restores its committed configuration; use `frp-tun apply` to change configuration. This release adds no configuration items and changes no configuration, protocol, or state-journal formats, so no configuration changes are needed before or after upgrading; the new `status` / `perf` fields are available after upgrade. See [Upgrade & rollback](/en/operations/upgrade-rollback/) and the [Configuration reference](/en/configuration/full-reference/).
+
+## Rollback
+
+Stop the service, restore the backed-up binary, restart, and check status. This release has no configuration changes, so no configuration adjustment is needed when reverting the binary. Consult the target version's release notes and journal behavior first.
+
+## Withdrawal
+
+For serious security or stability issues, maintainers will mark the public Release as withdrawn and publish a notice according to [SECURITY.md](https://github.com/elkpi/frp-tun-page/blob/main/SECURITY.md).
